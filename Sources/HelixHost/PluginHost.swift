@@ -10,6 +10,8 @@ final class PluginHost {
     private(set) var viewController: NSViewController?
     private(set) var name = "Helix Native"
     private var lastSaved: Data?
+    /// Helix finishes initialising asynchronously; reading its state too early yields an empty preset.
+    private var saveAllowedAfter = Date.distantFuture
 
     var au: AUAudioUnit? { unit?.auAudioUnit }
 
@@ -47,6 +49,7 @@ final class PluginHost {
                 }
                 self.unit = unit
                 self.restoreState()
+                self.saveAllowedAfter = Date().addingTimeInterval(20)
                 done(.success(()))
             }
         }
@@ -54,20 +57,31 @@ final class PluginHost {
 
     // MARK: State
 
+    private var pendingState: [String: Any]?
+
     private func restoreState() {
         guard let au, let data = try? Data(contentsOf: Self.stateURL),
               let state = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return }
         au.fullState = state
+        pendingState = state      // Helix resets itself on its first allocateRenderResources; apply again then
         lastSaved = data
     }
 
-    func saveState() {
+    func reapplyStateAfterAllocation() {
+        guard let au, let state = pendingState else { return }
+        pendingState = nil
+        au.fullState = state
+    }
+
+    func saveState(force: Bool = false) {
+        guard force || Date() > saveAllowedAfter else { return }
         guard let au, let state = au.fullState,
               let data = try? PropertyListSerialization.data(fromPropertyList: state, format: .binary, options: 0),
               data != lastSaved else { return }
         do {
             try data.write(to: Self.stateURL, options: .atomic)
             lastSaved = data
+            NSLog("HelixHost: saved plugin state (\(data.count) bytes)")
         } catch {
             NSLog("HelixHost: failed to save plugin state: \(error)")
         }

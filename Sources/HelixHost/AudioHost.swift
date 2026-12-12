@@ -135,6 +135,8 @@ final class AudioHost {
 
     let ctx = RTContext()
     var onExternalChange: (() -> Void)?
+    /// Called after the AU's render resources are (re)allocated, before audio starts.
+    var onAllocated: (() -> Void)?
 
     private var procID: AudioDeviceIOProcID?
     private var ioDevice = AudioDeviceID(0)
@@ -241,6 +243,7 @@ final class AudioHost {
         au.maximumFramesToRender = AUAudioFrameCount(RTContext.maxFrames)
         try au.allocateRenderResources()
         auRate = sampleRate
+        onAllocated?()
     }
 
     private func addRateListener() {

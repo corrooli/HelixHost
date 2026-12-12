@@ -22,13 +22,13 @@ struct TopBar: View {
         ZStack {
             HStack(spacing: 8) {
                 Color.clear.frame(width: 70)          // traffic lights
-                RoutePill(icon: "guitars.fill", title: model.inputLabel, detail: model.inputRouteLabel,
+                RoutePill(icon: "guitars.fill", role: "INPUT", title: model.inputLabel, detail: model.inputRouteLabel,
                           meter: meters.input, menu: model.inputMenu)
-                FlowArrow(active: model.running)
-                CenterChip(model: model)
-                FlowArrow(active: model.running)
-                RoutePill(icon: "hifispeaker.fill", title: model.outputLabel, detail: model.outputRouteLabel,
+                RoutePill(icon: "hifispeaker.2.fill", role: "OUTPUT", title: model.outputLabel, detail: model.outputRouteLabel,
                           meter: meters.output, menu: model.outputMenu)
+                if let msg = model.message ?? model.pluginError {
+                    StatusNote(text: msg)
+                }
                 Spacer(minLength: 8)
                 StatPill(value: model.sampleRate > 0 ? HostModel.rateText(model.sampleRate) : "—", unit: "kHz",
                          menu: model.rateMenu)
@@ -63,6 +63,7 @@ struct TopBar: View {
 
 struct RoutePill: View {
     let icon: String
+    let role: String
     let title: String
     let detail: String
     let meter: MeterModel.Channel
@@ -73,38 +74,55 @@ struct RoutePill: View {
 
     var body: some View {
         Button { anchor.pop(menu()) } label: {
-            HStack(spacing: 9) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0.04)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(.white.opacity(0.08), lineWidth: 1))
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .frame(width: 26, height: 26)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(role)
+                            .foregroundStyle(.white.opacity(0.38))
+                        Text(detail)
+                            .foregroundStyle(Theme.amber.opacity(0.85))
+                    }
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .tracking(0.9)
+                    .fixedSize()
+
                     HStack(spacing: 5) {
                         Text(title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.92))
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.94))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .frame(maxWidth: 150, alignment: .leading)
+                            .frame(maxWidth: 170, alignment: .leading)
                             .fixedSize(horizontal: true, vertical: false)
-                        Image(systemName: "chevron.down")
+                        Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 7.5, weight: .bold))
-                            .foregroundStyle(.white.opacity(hover ? 0.7 : 0.35))
-                    }
-                    HStack(spacing: 6) {
-                        Text(detail)
-                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                            .tracking(0.6)
-                            .foregroundStyle(.white.opacity(0.42))
-                            .fixedSize()
-                        MeterBar(channel: meter).frame(width: 64, height: 4)
+                            .foregroundStyle(.white.opacity(hover ? 0.75 : 0.3))
                     }
                 }
             }
-            .padding(.leading, 9)
-            .padding(.trailing, 11)
-            .frame(height: 36)
+            .padding(.leading, 5)
+            .padding(.trailing, 12)
+            .frame(height: 38)
             .background(PillBackground(hover: hover))
+            .overlay(alignment: .bottom) {
+                MeterBar(channel: meter)
+                    .frame(height: 2.5)
+                    .padding(.leading, 41)
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 3)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -144,63 +162,24 @@ struct StatPill: View {
     }
 }
 
-struct CenterChip: View {
-    @ObservedObject var model: HostModel
-    @State private var pulse = false
-
+struct StatusNote: View {
+    let text: String
     var body: some View {
-        HStack(spacing: 7) {
-            ZStack {
-                Circle().fill(dotColor.opacity(0.35)).frame(width: 12, height: 12)
-                    .scaleEffect(pulse && model.running ? 1.5 : 0.9)
-                    .opacity(pulse && model.running ? 0 : 0.9)
-                Circle().fill(dotColor).frame(width: 6, height: 6)
-                    .shadow(color: dotColor.opacity(0.9), radius: 4)
-            }
-            .frame(width: 12, height: 12)
-            Text(label)
-                .font(.system(size: 10, weight: .heavy))
-                .tracking(1.6)
-                .foregroundStyle(model.message == nil ? AnyShapeStyle(Theme.fire) : AnyShapeStyle(Theme.amber))
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10, weight: .bold))
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
+                .truncationMode(.tail)
         }
-        .padding(.horizontal, 13)
+        .foregroundStyle(Theme.amber)
+        .padding(.horizontal, 10)
         .frame(height: 26)
-        .background(
-            Capsule().fill(Color.black.opacity(0.35))
-                .overlay(Capsule().strokeBorder(
-                    LinearGradient(colors: [Theme.ember.opacity(0.5), Theme.amber.opacity(0.15)],
-                                   startPoint: .leading, endPoint: .trailing), lineWidth: 1))
-        )
-        .help(model.message ?? "")
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
-        }
-    }
-
-    private var label: String {
-        if let m = model.message { return m.count > 42 ? String(m.prefix(40)) + "…" : m }
-        switch model.plugin {
-        case .loading: return "LOADING"
-        case .failed: return "NO PLUGIN"
-        case .ready: return model.settings.powered ? "HELIX NATIVE" : "STANDBY"
-        }
-    }
-
-    private var dotColor: Color {
-        if model.message != nil { return Theme.amber }
-        if model.running { return Theme.mint }
-        return .gray
-    }
-}
-
-struct FlowArrow: View {
-    let active: Bool
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .heavy))
-            .foregroundStyle(active ? AnyShapeStyle(Theme.fire) : AnyShapeStyle(Color.white.opacity(0.2)))
-            .opacity(active ? 0.85 : 1)
+        .background(Capsule().fill(Theme.amber.opacity(0.1))
+            .overlay(Capsule().strokeBorder(Theme.amber.opacity(0.25), lineWidth: 1)))
+        .frame(maxWidth: 260, alignment: .leading)
+        .help(text)
     }
 }
 
@@ -314,8 +293,8 @@ struct PluginPlaceholder: View {
                         .onAppear {
                             withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
                         }
-                    Text("WARMING UP HELIX NATIVE")
-                        .font(.system(size: 11, weight: .heavy)).tracking(2.4)
+                    Text("Starting Helix Native…")
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                 case .failed(let msg):
                     Image(systemName: "bolt.horizontal.circle")

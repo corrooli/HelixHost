@@ -59,6 +59,7 @@ final class HostModel: ObservableObject {
         refreshDevices()
         listenForDevices()
         engine.onExternalChange = { [weak self] in self?.restart() }
+        engine.onAllocated = { [weak self] in self?.host.reapplyStateAfterAllocation() }
     }
 
     // MARK: Lifecycle
@@ -82,7 +83,7 @@ final class HostModel: ObservableObject {
     }
 
     func shutdown() {
-        host.saveState()
+        host.saveState(force: plugin == .ready)
         engine.stop()
     }
 
@@ -184,6 +185,11 @@ final class HostModel: ObservableObject {
     }
 
     // MARK: Menus
+
+    var pluginError: String? {
+        if case .failed(let m) = plugin { return m }
+        return nil
+    }
 
     var inputLabel: String { activeInput?.name ?? resolve(output: false)?.name ?? "No Input" }
     var outputLabel: String { activeOutput?.name ?? resolve(output: true)?.name ?? "No Output" }
