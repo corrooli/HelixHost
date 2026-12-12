@@ -230,7 +230,7 @@ final class AudioHost {
         if aggregate != 0 { HAL.destroyAggregate(aggregate); aggregate = 0 }
     }
 
-    private func prepare(_ au: AUAudioUnit, sampleRate: Double) throws {
+    func prepare(_ au: AUAudioUnit, sampleRate: Double) throws {
         if au.renderResourcesAllocated {
             if auRate == sampleRate { return }
             au.deallocateRenderResources()

@@ -54,7 +54,9 @@ final class HostModel: ObservableObject {
     private var autosave: Timer?
 
     init() {
-        settings = HostSettings.load()
+        var s = HostSettings.load()
+        s.powered = true            // always launch ready to play; standby is per session
+        settings = s
         meters = MeterModel(ctx: engine.ctx)
         refreshDevices()
         listenForDevices()
@@ -104,7 +106,13 @@ final class HostModel: ObservableObject {
         engine.stop()
         running = false
         meters.reset()
-        guard settings.powered else { return }
+        guard settings.powered else {
+            // Standby: no device IO, but keep Helix prepared so its editor stays live (it greys out otherwise).
+            if let au = host.au, let out = resolve(output: true) {
+                try? engine.prepare(au, sampleRate: settings.sampleRate ?? HAL.sampleRate(out.id))
+            }
+            return
+        }
         guard plugin == .ready else { return }
         guard let out = resolve(output: true) else { message = "No output device"; return }
         let inp = resolve(output: false)
